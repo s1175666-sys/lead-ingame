@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用分数表示涂色部分——课堂导入小挑战</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入字体与动画图标库 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #f0f7ff 0%, #e0f2fe 50%, #fef9c3 100%);
+            min-height: 100vh;
+            user-select: none;
+        }
+
+        /* 错误震动动画 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        /* 弹出放大动画 */
+        @keyframes popIn {
+            0% { transform: scale(0.85); opacity: 0; }
+            70% { transform: scale(1.03); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.35s ease-out forwards;
+        }
+
+        /* 彩带飘落动画 */
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(380px) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+            animation: confettiFall 1.8s ease-out forwards;
+            pointer-events: none;
+        }
+
+        /* 移除数字输入框默认上下箭头 */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-3 sm:p-6 text-slate-800">
+
+    <!-- 顶部导航栏：标题、进度条与得分 -->
+    <header class="w-full max-w-4xl bg-white/90 backdrop-blur-md rounded-2xl shadow-md border border-sky-100 p-4 mb-4">
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center font-black text-xl shadow-sm">
+                    ½
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-black text-slate-800 tracking-tight">用分数表示涂色部分</h1>
+                    <p class="text-xs sm:text-sm font-medium text-sky-600">仔细观察下面四幅图，填出涂色部分表示的分数</p>
+                </div>
+            </div>
+
+            <!-- 关卡进度指示器 -->
+            <div class="flex items-center gap-2 sm:gap-3" id="progress-steps">
+                <!-- 由 JS 动态渲染 -->
+            </div>
+
+            <!-- 得分展示 -->
+            <div class="flex items-center gap-2 bg-amber-50 border border-amber-200 px-4 py-1.5 rounded-full">
+                <span class="text-amber-500 text-lg">⭐</span>
+                <span class="text-sm font-bold text-amber-800">得分：<span id="score-display" class="text-lg font-black text-amber-600">0</span> / 100</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主游戏舞台卡片 -->
+    <main id="game-container" class="w-full max-w-4xl bg-white rounded-3xl shadow-xl border-2 border-sky-100 p-5 sm:p-8 relative overflow-hidden flex-grow flex flex-col justify-center">
+        <!-- 庆祝彩带容器 -->
+        <div id="confetti-layer" class="inset-0 absolute pointer-events-none overflow-hidden z-20"></div>
+
+        <!-- 关卡标签与问题标题 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-slate-100 pb-3">
+            <span id="level-badge" class="px-3.5 py-1 rounded-full text-sm font-bold bg-sky-100 text-sky-700">
+                第 1 关 · 一个物体
+            </span>
+            <span id="unit-one-tag" class="px-3.5 py-1 rounded-full text-sm font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                观察对象：一块月饼
+            </span>
+        </div>
+
+        <h2 class="text-lg sm:text-2xl font-bold text-slate-800 text-center mb-6">
+            用分数表示下图中的涂色部分：
+        </h2>
+
+        <!-- 核心互动区：左侧SVG图形 + 右侧分数输入 -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center my-2">
+            <!-- 图形展示框 (占7列) -->
+            <div class="md:col-span-7 bg-slate-50/80 rounded-2xl border-2 border-dashed border-slate-200 p-4 sm:p-6 flex flex-col items-center justify-center min-h-[240px] sm:min-h-[270px]">
+                <div id="svg-stage" class="w-full flex items-center justify-center">
+                    <!-- SVG 图形由 JS 注入 -->
+                </div>
+                <p id="diagram-caption" class="mt-3 text-sm sm:text-base font-medium text-slate-500 text-center">
+                    观察平均分成的份数与涂色份数
+                </p>
+            </div>
+
+            <!-- 分数输入与提交区 (占5列) -->
+            <div class="md:col-span-5 flex flex-col items-center justify-center bg-sky-50/60 rounded-2xl p-5 border border-sky-100">
+                <p class="text-sm font-bold text-slate-600 mb-3">请填写对应的分数：</p>
+                
+                <!-- 分数结构输入框 -->
+                <div id="fraction-input-box" class="flex flex-col items-center bg-white px-8 py-4 rounded-2xl shadow-sm border-2 border-sky-200 transition-colors">
+                    <div class="flex items-center gap-2">
+                        <input id="input-num" type="number" min="1" max="99" placeholder="?" 
+                            aria-label="分子"
+                            class="w-20 h-16 text-center text-3xl sm:text-4xl font-black text-sky-700 bg-sky-50/70 rounded-xl border-2 border-sky-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all">
+                        <span class="text-xs font-bold text-slate-400 w-8">分子</span>
+                    </div>
+                    
+                    <!-- 分数线 -->
+                    <div class="w-28 h-1.5 bg-slate-800 rounded-full my-2.5 mr-8"></div>
+                    
+                    <div class="flex items-center gap-2">
+                        <input id="input-den" type="number" min="1" max="99" placeholder="?" 
+                            aria-label="分母"
+                            class="w-20 h-16 text-center text-3xl sm:text-4xl font-black text-indigo-700 bg-indigo-50/70 rounded-xl border-2 border-indigo-200 focus:border-indigo-500 focus:bg-white focus:outline-none transition-all">
+                        <span class="text-xs font-bold text-slate-400 w-8">分母</span>
+                    </div>
+                </div>
+
+                <!-- 提交与下一关按钮 -->
+                <div class="mt-5 w-full flex flex-col gap-2.5">
+                    <button id="submit-btn" onclick="checkAnswer()" 
+                        class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 active:scale-95 text-white font-bold text-lg shadow-md shadow-sky-200 transition-all cursor-pointer">
+                        提交答案
+                    </button>
+                    <button id="next-btn" onclick="nextLevel()" 
+                        class="hidden w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 active:scale-95 text-white font-bold text-lg shadow-md shadow-emerald-200 transition-all cursor-pointer animate-pop-in">
+                        进入下一关 ➜
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 实时反馈提示区 -->
+        <div id="feedback-box" class="hidden mt-6 rounded-2xl p-4 sm:p-5 border-2 transition-all animate-pop-in">
+            <div class="flex items-start gap-3.5">
+                <div id="feedback-icon" class="text-3xl flex-shrink-0 mt-0.5">💡</div>
+                <div class="flex-grow">
+                    <h3 id="feedback-title" class="text-lg sm:text-xl font-black mb-1">提示标题</h3>
+                    <p id="feedback-text" class="text-base sm:text-lg leading-relaxed font-medium"></p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 通关总结卡片（默认隐藏） -->
+    <section id="summary-container" class="hidden w-full max-w-4xl bg-white rounded-3xl shadow-xl border-2 border-amber-200 p-6 sm:p-8 animate-pop-in">
+        <div class="text-center mb-6">
+            <div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-amber-100 text-5xl mb-3 shadow-inner">
+                🏆
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-slate-800">恭喜你！成功闯过全部 4 关！</h2>
+            <p class="text-base sm:text-lg text-slate-600 mt-1">最终得分：<span id="final-score" class="font-black text-amber-600 text-2xl">100</span> 分</p>
+        </div>
+
+        <!-- 核心概念总结框 -->
+        <div class="bg-gradient-to-r from-sky-50 to-indigo-50 rounded-2xl p-5 border border-sky-200 mb-6">
+            <h3 class="text-lg sm:text-xl font-black text-sky-900 mb-2 flex items-center gap-2">
+                <span>💡</span> 我们的发现：
+            </h3>
+            <p class="text-base sm:text-lg text-slate-700 leading-relaxed">
+                无论是<strong class="text-amber-600">一块月饼</strong>（一个物体）、<strong class="text-sky-600">一个长方形</strong>（一个图形）、<strong class="text-emerald-600">1米长的线段</strong>（一个计量单位）还是<strong class="text-purple-600">6个圆圈</strong>（许多物体组成的一个整体），只要<strong class="underline decoration-amber-400 decoration-2">平均分</strong>成若干份，表示这样的一份或几份，就可以用<strong class="text-indigo-700">分数</strong>来表示！
+            </p>
+        </div>
+
+        <!-- 四种表现形式卡片网格 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 text-center">
+                <div class="text-xs font-bold text-amber-700 bg-amber-200/60 inline-block px-2.5 py-0.5 rounded-full mb-2">一个物体</div>
+                <div class="text-lg font-black text-slate-800">一块月饼</div>
+                <div class="text-sm text-slate-600 mt-1">平均分成 4 份，涂 1 份</div>
+                <div class="mt-2 text-2xl font-black text-amber-600">1/4</div>
+            </div>
+            <div class="bg-sky-50/70 border border-sky-200 rounded-2xl p-4 text-center">
+                <div class="text-xs font-bold text-sky-700 bg-sky-200/60 inline-block px-2.5 py-0.5 rounded-full mb-2">一个图形</div>
+                <div class="text-lg font-black text-slate-800">长方形方格</div>
+                <div class="text-sm text-slate-600 mt-1">平均分成 8 份，涂 5 份</div>
+                <div class="mt-2 text-2xl font-black text-sky-600">5/8</div>
+            </div>
+            <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 text-center">
+                <div class="text-xs font-bold text-emerald-700 bg-emerald-200/60 inline-block px-2.5 py-0.5 rounded-full mb-2">一个计量单位</div>
+                <div class="text-lg font-black text-slate-800">1 米长的线段</div>
+                <div class="text-sm text-slate-600 mt-1">平均分成 5 份，涂 3 份</div>
+                <div class="mt-2 text-2xl font-black text-emerald-600">3/5</div>
+            </div>
+            <div class="bg-purple-50/70 border border-purple-200 rounded-2xl p-4 text-center">
+                <div class="text-xs font-bold text-purple-700 bg-purple-200/60 inline-block px-2.5 py-0.5 rounded-full mb-2">许多物体组成的一个整体</div>
+                <div class="text-lg font-black text-slate-800">6 个小圆圈</div>
+                <div class="text-sm text-slate-600 mt-1">平均分成 3 份，涂 1 份</div>
+                <div class="mt-2 text-2xl font-black text-purple-600">1/3</div>
+            </div>
+        </div>
+
+        <div class="text-center">
+            <button onclick="restartGame()" 
+                class="py-3.5 px-10 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 active:scale-95 text-white font-black text-lg shadow-lg shadow-amber-200 transition-all cursor-pointer">
+                🔄 再玩一次
+            </button>
+        </div>
+    </section>
+
+    <!-- 页脚说明 -->
+    <footer class="w-full max-w-4xl text-center text-xs text-slate-400 mt-4">
+        提示：在输入框中填写数字后，可直接按回车键（Enter）提交答案
+    </footer>
+
+    <script>
+        // 关卡配置数据（纯粹导入探究模式：聚焦平均分成的份数与涂色份数）
+        const LEVELS = [
+            {
+                id: 1,
+                category: "一个物体",
+                badgeText: "第 1 关 · 一个物体",
+                unitOneLabel: "观察对象：一块月饼",
+                caption: "一块圆形月饼被虚线平均分成了若干份",
+                num: 1,
+                den: 4,
+                successSummary: "答对啦！把这块月饼平均分成 4 份，涂色部分占其中的 1 份，用分数表示就是 1/4。",
+                getErrorHint: (userNum, userDen) => {
+                    if (userDen !== 4) {
+                        return `分母找得不对哦！先数一数虚线把这块月饼一共平均分成了几份（分母），再数涂色部分占其中的几份（分子）。`;
+                    }
+                    return `分母 4 找对啦！这块月饼被平均分成了 4 份，再仔细数一数涂色部分占其中的几份（分子）呢？`;
+                },
+                renderSVG: () => `
+                    <svg viewBox="0 0 280 220" class="w-full max-w-[280px] h-auto drop-shadow-sm">
+                        <!-- 外圈月饼轮廓 -->
+                        <circle cx="140" cy="110" r="82" fill="#fef3c7" stroke="#d97706" stroke-width="3.5"/>
+                        <!-- 月饼花边装饰（内圈） -->
+                        <circle cx="140" cy="110" r="72" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3"/>
+                        <!-- 左上角 1/4 涂色扇形 (180度到270度) -->
+                        <path d="M 140 110 L 58 110 A 82 82 0 0 1 140 28 Z" fill="#f59e0b" fill-opacity="0.85" stroke="#b45309" stroke-width="2"/>
+                        <!-- 扇形内花纹点缀 -->
+                        <path d="M 118 88 Q 105 75 95 85" fill="none" stroke="#fef3c7" stroke-width="2.5" stroke-linecap="round"/>
+                        <circle cx="112" cy="70" r="3" fill="#fef3c7"/>
+                        <!-- 十字等分虚线 -->
+                        <line x1="140" y1="22" x2="140" y2="198" stroke="#78350f" stroke-width="2.2" stroke-dasharray="6 4"/>
+                        <line x1="52" y1="110" x2="228" y2="110" stroke="#78350f" stroke-width="2.2" stroke-dasharray="6 4"/>
+                        <!-- 中心圆点 -->
+                        <circle cx="140" cy="110" r="4" fill="#78350f"/>
+                    </svg>
+                `
+            },
+            {
+                id: 2,
+                category: "一个图形",
+                badgeText: "第 2 关 · 一个图形",
+                unitOneLabel: "观察对象：一个长方形",
+                caption: "这个长方形被虚线平均分成 2 行 4 列的小方格",
+                num: 5,
+                den: 8,
+                successSummary: "答对啦！把这个长方形平均分成 8 份，涂色部分占其中的 5 份，用分数表示就是 5/8。",
+                getErrorHint: (userNum, userDen) => {
+                    if (userDen !== 8) {
+                        return `分母还需要再数一数！先数清这个长方形总共有多少个大小相同的小方格（2行×4列 = ？作为分母），再数涂色部分占其中的几份（分子）。`;
+                    }
+                    return `平均分成的总份数（分母 8）完全正确！再仔细数一数图中一共有多少个涂色的小方格（分子）吧！`;
+                },
+                renderSVG: () => {
+                    // 2行4列，共8格，前5格涂色（第1行4格 + 第2行第1格）
+                    const cols = 4, rows = 2;
+                    const cellW = 56, cellH = 56;
+                    const startX = 28, startY = 48;
+                    let rects = '';
+                    for (let r = 0; r < rows; r++) {
+                        for (let c = 0; c < cols; c++) {
+                            const index = r * cols + c;
+                            const isShaded = index < 5;
+                            const fill = isShaded ? '#38bdf8' : '#ffffff';
+                            rects += `<rect x="${startX + c * cellW}" y="${startY + r * cellH}" width="${cellW}" height="${cellH}" fill="${fill}" fill-opacity="${isShaded ? '0.85' : '1'}"/>`;
+                        }
+                    }
+                    return `
+                        <svg viewBox="0 0 280 210" class="w-full max-w-[290px] h-auto drop-shadow-sm">
+                            ${rects}
+                            <!-- 内部等分虚线 -->
+                            <line x1="${startX}" y1="${startY + cellH}" x2="${startX + cols * cellW}" y2="${startY + cellH}" stroke="#0369a1" stroke-width="2" stroke-dasharray="5 4"/>
+                            <line x1="${startX + cellW}" y1="${startY}" x2="${startX + cellW}" y2="${startY + rows * cellH}" stroke="#0369a1" stroke-width="2" stroke-dasharray="5 4"/>
+                            <line x1="${startX + cellW * 2}" y1="${startY}" x2="${startX + cellW * 2}" y2="${startY + rows * cellH}" stroke="#0369a1" stroke-width="2" stroke-dasharray="5 4"/>
+                            <line x1="${startX + cellW * 3}" y1="${startY}" x2="${startX + cellW * 3}" y2="${startY + rows * cellH}" stroke="#0369a1" stroke-width="2" stroke-dasharray="5 4"/>
+                            <!-- 外边框 -->
+                            <rect x="${startX}" y="${startY}" width="${cols * cellW}" height="${rows * cellH}" fill="none" stroke="#0284c7" stroke-width="3.5" rx="4"/>
+                        </svg>
+                    `;
+                }
+            },
+            {
+                id: 3,
+                category: "一个计量单位",
+                badgeText: "第 3 关 · 一个计量单位",
+                unitOneLabel: "观察对象：1 米长的线段",
+                caption: "一条总长为 1 米的线段被平均分成了若干等份",
+                num: 3,
+                den: 5,
+                successSummary: "答对啦！把 1 米长的线段平均分成 5 份，涂色部分占其中的 3 份，用分数表示就是 3/5。",
+                getErrorHint: (userNum, userDen) => {
+                    if (userDen !== 5) {
+                        return `先看清总段数哦！仔细数一数这条 1 米长的线段一共被平均分成了几段（分母），涂色部分占其中的几段（分子）。`;
+                    }
+                    return `平均分成 5 段（分母 5）找得很准！再数一数左边涂色的部分占其中的几段（分子）呢？`;
+                },
+                renderSVG: () => {
+                    const startX = 25, y = 75, segW = 54, h = 28;
+                    let segs = '';
+                    for (let i = 0; i < 5; i++) {
+                        const isShaded = i < 3;
+                        segs += `<rect x="${startX + i * segW}" y="${y}" width="${segW}" height="${h}" fill="${isShaded ? '#34d399' : '#ffffff'}" stroke="#059669" stroke-width="2.5"/>`;
+                        if (i > 0) {
+                            segs += `<line x1="${startX + i * segW}" y1="${y - 6}" x2="${startX + i * segW}" y2="${y + h + 6}" stroke="#047857" stroke-width="2" stroke-dasharray="4 3"/>`;
+                        }
+                    }
+                    return `
+                        <svg viewBox="0 0 320 200" class="w-full max-w-[320px] h-auto drop-shadow-sm">
+                            ${segs}
+                            <!-- 左右端点加粗竖线 -->
+                            <line x1="${startX}" y1="${y - 10}" x2="${startX}" y2="${y + h + 10}" stroke="#065f46" stroke-width="3.5"/>
+                            <line x1="${startX + 5 * segW}" y1="${y - 10}" x2="${startX + 5 * segW}" y2="${y + h + 10}" stroke="#065f46" stroke-width="3.5"/>
+                            <!-- 底部大括号/标注“1米” -->
+                            <path d="M ${startX} ${y + h + 18} L ${startX} ${y + h + 28} L ${startX + 5 * segW} ${y + h + 28} L ${startX + 5 * segW} ${y + h + 18}" fill="none" stroke="#047857" stroke-width="2.2"/>
+                            <rect x="130" y="${y + h + 16}" width="60" height="24" rx="6" fill="#ecfdf5"/>
+                            <text x="160" y="${y + h + 33}" text-anchor="middle" fill="#065f46" font-size="16" font-weight="bold">1 米</text>
+                        </svg>
+                    `;
+                }
+            },
+            {
+                id: 4,
+                category: "许多物体组成的一个整体",
+                badgeText: "第 4 关 · 一个整体",
+                unitOneLabel: "观察对象：6 个圆圈组成的整体",
+                caption: "虚线大框把 6 个圆圈圈成一个整体，内部虚线将其平均分成 3 列",
+                num: 1,
+                den: 3,
+                successSummary: "答对啦！把 6 个圆圈看作一个整体，平均分成 3 份，涂色部分占其中的 1 份，用分数表示就是 1/3。",
+                getErrorHint: (userNum, userDen) => {
+                    // 特别针对 2/6 的启发提示
+                    if (userNum === 2 && userDen === 6) {
+                        return `注意看图中的竖直虚线哦！虚线把这 6 个圆圈组成的整体平均分成了 3 份（3列），每份有 2 个圆圈，涂色部分占其中的 1 份，填 1/3 更准确！`;
+                    }
+                    if (userDen === 6) {
+                        return `注意看虚线的分法哦！图中用竖直虚线把这 6 个圆圈组成的整体平均分成了 3 列（3份），一共平均分成了 3 份（分母是 3）！`;
+                    }
+                    return `把这 6 个圆圈看作一个整体，看清中间的竖直虚线把它们平均分成了几份（分母），左起涂色部分占其中的几份（分子）？`;
+                },
+                renderSVG: () => {
+                    // 3列2行共6个圆圈，左起第1列（2个圆圈）涂色
+                    const colX = [82, 150, 218];
+                    const rowY = [78, 136];
+                    let circles = '';
+                    for (let c = 0; c < 3; c++) {
+                        for (let r = 0; r < 2; r++) {
+                            const isShaded = (c === 0);
+                            circles += `
+                                <circle cx="${colX[c]}" cy="${rowY[r]}" r="20" 
+                                    fill="${isShaded ? '#a855f7' : '#ffffff'}" 
+                                    fill-opacity="${isShaded ? '0.85' : '1'}"
+                                    stroke="#7e22ce" stroke-width="2.5"/>
+                            `;
+                        }
+                    }
+                    return `
+                        <svg viewBox="0 0 300 215" class="w-full max-w-[300px] h-auto drop-shadow-sm">
+                            <!-- 整体虚线大圆角框 -->
+                            <rect x="38" y="36" width="224" height="142" rx="45" fill="#faf5ff" stroke="#7e22ce" stroke-width="2.5" stroke-dasharray="7 5"/>
+                            <!-- 平均分成3列的竖直虚线 -->
+                            <line x1="116" y1="36" x2="116" y2="178" stroke="#6b21a8" stroke-width="2.5" stroke-dasharray="6 4"/>
+                            <line x1="184" y1="36" x2="184" y2="178" stroke="#6b21a8" stroke-width="2.5" stroke-dasharray="6 4"/>
+                            ${circles}
+                            <!-- 底部提示文字 -->
+                            <text x="150" y="202" text-anchor="middle" fill="#6b21a8" font-size="13" font-weight="bold">虚线把 6 个圆圈平均分成了 3 份</text>
+                        </svg>
+                    `;
+                }
+            }
+        ];
+
+        // 游戏状态变量
+        let currentLevelIdx = 0;
+        let score = 0;
+        let levelSolved = false;
+        let firstTry = true;
+
+        // DOM 元素引用
+        const progressStepsEl = document.getElementById('progress-steps');
+        const scoreDisplayEl = document.getElementById('score-display');
+        const levelBadgeEl = document.getElementById('level-badge');
+        const unitOneTagEl = document.getElementById('unit-one-tag');
+        const svgStageEl = document.getElementById('svg-stage');
+        const diagramCaptionEl = document.getElementById('diagram-caption');
+        const inputNumEl = document.getElementById('input-num');
+        const inputDenEl = document.getElementById('input-den');
+        const fractionInputBoxEl = document.getElementById('fraction-input-box');
+        const submitBtnEl = document.getElementById('submit-btn');
+        const nextBtnEl = document.getElementById('next-btn');
+        const feedbackBoxEl = document.getElementById('feedback-box');
+        const feedbackIconEl = document.getElementById('feedback-icon');
+        const feedbackTitleEl = document.getElementById('feedback-title');
+        const feedbackTextEl = document.getElementById('feedback-text');
+        const gameContainerEl = document.getElementById('game-container');
+        const summaryContainerEl = document.getElementById('summary-container');
+        const confettiLayerEl = document.getElementById('confetti-layer');
+
+        // 初始化游戏
+        function initGame() {
+            currentLevelIdx = 0;
+            score = 0;
+            updateScoreUI();
+            loadLevel(currentLevelIdx);
+        }
+
+        // 渲染顶部进度条
+        function renderProgressSteps() {
+            progressStepsEl.innerHTML = LEVELS.map((lvl, idx) => {
+                let circleClass = "bg-slate-100 text-slate-400 border-slate-200";
+                let label = idx + 1;
+                if (idx < currentLevelIdx || (idx === currentLevelIdx && levelSolved)) {
+                    circleClass = "bg-emerald-500 text-white border-emerald-600 shadow-sm";
+                    label = "✓";
+                } else if (idx === currentLevelIdx) {
+                    circleClass = "bg-sky-600 text-white border-sky-700 ring-4 ring-sky-100";
+                }
+                return `
+                    <div class="flex items-center">
+                        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 flex items-center justify-center font-bold text-sm transition-all ${circleClass}">
+                            ${label}
+                        </div>
+                        ${idx < LEVELS.length - 1 ? `<div class="w-4 sm:w-7 h-1 mx-1 rounded ${idx < currentLevelIdx ? 'bg-emerald-400' : 'bg-slate-200'}"></div>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 加载指定关卡
+        function loadLevel(idx) {
+            const level = LEVELS[idx];
+            levelSolved = false;
+            firstTry = true;
+
+            renderProgressSteps();
+
+            levelBadgeEl.textContent = level.badgeText;
+            unitOneTagEl.textContent = level.unitOneLabel;
+            diagramCaptionEl.textContent = level.caption;
+            svgStageEl.innerHTML = level.renderSVG();
+
+            // 重置输入框与按钮
+            inputNumEl.value = '';
+            inputDenEl.value = '';
+            inputNumEl.disabled = false;
+            inputDenEl.disabled = false;
+            fractionInputBoxEl.className = "flex flex-col items-center bg-white px-8 py-4 rounded-2xl shadow-sm border-2 border-sky-200 transition-colors";
+
+            submitBtnEl.classList.remove('hidden');
+            nextBtnEl.classList.add('hidden');
+            nextBtnEl.textContent = idx === LEVELS.length - 1 ? "查看通关总结 🏆" : "进入下一关 ➜";
+
+            feedbackBoxEl.classList.add('hidden');
+            confettiLayerEl.innerHTML = '';
+
+            // 聚焦分子输入框
+            setTimeout(() => inputNumEl.focus(), 100);
+        }
+
+        // 更新分数展示
+        function updateScoreUI() {
+            scoreDisplayEl.textContent = score;
+        }
+
+        // 触发输入框晃动动画
+        function triggerShake() {
+            fractionInputBoxEl.classList.remove('animate-shake');
+            void fractionInputBoxEl.offsetWidth; // 强制重绘
+            fractionInputBoxEl.classList.add('animate-shake');
+        }
+
+        // 触发彩带庆祝效果
+        function spawnConfetti() {
+            confettiLayerEl.innerHTML = '';
+            const colors = ['#f59e0b', '#10b981', '#3b82f6', '#ec4899', '#8b5cf6'];
+            for (let i = 0; i < 42; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti-piece';
+                piece.style.left = Math.random() * 100 + '%';
+                piece.style.top = '-15px';
+                piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                piece.style.animationDelay = (Math.random() * 0.45) + 's';
+                piece.style.width = (8 + Math.random() * 6) + 'px';
+                piece.style.height = (8 + Math.random() * 6) + 'px';
+                confettiLayerEl.appendChild(piece);
+            }
+        }
+
+        // 检查答案
+        function checkAnswer() {
+            if (levelSolved) return;
+
+            const userNum = parseInt(inputNumEl.value, 10);
+            const userDen = parseInt(inputDenEl.value, 10);
+
+            // 校验是否填写完整
+            if (isNaN(userNum) || isNaN(userDen)) {
+                triggerShake();
+                showFeedback('warning', '请先把分子和分母填写完整哦！', '上面的方框填分子，下面的方框填分母。');
+                if (isNaN(userNum)) inputNumEl.focus();
+                else inputDenEl.focus();
+                return;
+            }
+
+            if (userDen === 0) {
+                triggerShake();
+                showFeedback('error', '分母不能为 0 哦！', '平均分成的份数（分母）必须大于 0，请重新数一数。');
+                inputDenEl.focus();
+                return;
+            }
+
+            const level = LEVELS[currentLevelIdx];
+
+            if (userNum === level.num && userDen === level.den) {
+                // 回答正确
+                levelSolved = true;
+                score += firstTry ? 25 : 20; // 一次答对25分，修改后答对20分
+                updateScoreUI();
+                renderProgressSteps();
+
+                inputNumEl.disabled = true;
+                inputDenEl.disabled = true;
+                fractionInputBoxEl.className = "flex flex-col items-center bg-emerald-50/70 px-8 py-4 rounded-2xl shadow-sm border-2 border-emerald-400 transition-colors";
+
+                submitBtnEl.classList.add('hidden');
+                nextBtnEl.classList.remove('hidden');
+
+                spawnConfetti();
+                showFeedback('success', '回答正确！太棒了！🎉', level.successSummary);
+            } else {
+                // 回答错误
+                firstTry = false;
+                triggerShake();
+                fractionInputBoxEl.className = "flex flex-col items-center bg-rose-50/50 px-8 py-4 rounded-2xl shadow-sm border-2 border-rose-300 transition-colors";
+                const hintMsg = level.getErrorHint(userNum, userDen);
+                showFeedback('error', '再想一想，差一点就对啦！', hintMsg);
+            }
+        }
+
+        // 显示反馈提示框
+        function showFeedback(type, title, text) {
+            feedbackBoxEl.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-900', 'bg-amber-50', 'border-amber-300', 'text-amber-900', 'bg-rose-50', 'border-rose-300', 'text-rose-900');
+
+            if (type === 'success') {
+                feedbackBoxEl.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-900');
+                feedbackIconEl.textContent = '🌟';
+            } else if (type === 'warning') {
+                feedbackBoxEl.classList.add('bg-amber-50', 'border-amber-300', 'text-amber-900');
+                feedbackIconEl.textContent = '✏️';
+            } else {
+                feedbackBoxEl.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-900');
+                feedbackIconEl.textContent = '💡';
+            }
+
+            feedbackTitleEl.textContent = title;
+            feedbackTextEl.textContent = text;
+        }
+
+        // 进入下一关或总结页面
+        function nextLevel() {
+            if (currentLevelIdx < LEVELS.length - 1) {
+                currentLevelIdx++;
+                loadLevel(currentLevelIdx);
+            } else {
+                // 全部通关
+                gameContainerEl.classList.add('hidden');
+                summaryContainerEl.classList.remove('hidden');
+                document.getElementById('final-score').textContent = score;
+            }
+        }
+
+        // 重新开始游戏
+        function restartGame() {
+            summaryContainerEl.classList.add('hidden');
+            gameContainerEl.classList.remove('hidden');
+            initGame();
+        }
+
+        // 绑定键盘回车键提交或进入下一关
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                if (!summaryContainerEl.classList.contains('hidden')) {
+                    restartGame();
+                } else if (levelSolved) {
+                    nextLevel();
+                } else {
+                    checkAnswer();
+                }
+            }
+        });
+
+        // 启动游戏
+        window.onload = initGame;
+    </script>
+</body>
+</html>
